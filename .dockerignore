@@ -1,0 +1,36 @@
+# Git ve versiyon kontrol
+.git/
+.gitignore
+.dockerignore
+
+# Python önbellek ve sanal ortamlar
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+venv/
+.venv/
+env/
+
+# IDE, işletim sistemi ve log dosyaları
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.cache/
+
+# Ham veri setleri, eğitim çıktıları ve geliştirme scriptleri
+veriseti/
+models/train_models.py
+
+# Raporlar, dokümantasyon ve kullanılmayan/çift kopya dosyalar
+hafta5rapor/
+pdf/
+api/static/
+mesaj_gecmisi.txt
+README.md
+main.py
+test_api.py
+api_benchmark_results.json

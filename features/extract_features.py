@@ -7,36 +7,127 @@ yüksek hızda (< 0.5 ms / URL) ve harici ağ bağımlılığı olmadan çıkar�
 import re
 import math
 from collections import Counter
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 import pandas as pd
 
 # Kimlik avında sıkça kullanılan eylem/güvenlik anahtar sözcükleri
 ACTION_KEYWORDS = [
-    'login', 'signin', 'log-in', 'sign-in', 'verify', 'verification', 
-    'account', 'banking', 'secure', 'security', 'update', 'service', 
-    'confirm', 'confirmation', 'password', 'credential', 'auth', 
-    'support', 'wallet', 'admin', 'recover', 'billing', 'invoice', 
+    'login', 'signin', 'log-in', 'sign-in', 'verify', 'verification',
+    'account', 'banking', 'secure', 'security', 'update', 'service',
+    'confirm', 'confirmation', 'password', 'credential', 'auth',
+    'support', 'wallet', 'admin', 'recover', 'billing', 'invoice',
     'validate', 'checkout', 'ebayisapi', 'webscr'
 ]
 
 # Hedef alınan popüler markalar (Subdomain veya Path içinde taklit tespiti için)
 POPULAR_BRANDS = [
-    'paypal', 'apple', 'google', 'microsoft', 'netflix', 'amazon', 
-    'facebook', 'instagram', 'binance', 'metamask', 'whatsapp', 'chase', 
+    'paypal', 'apple', 'google', 'microsoft', 'netflix', 'amazon',
+    'facebook', 'instagram', 'binance', 'metamask', 'whatsapp', 'chase',
     'wellsfargo', 'citibank', 'bankofamerica'
 ]
 
 # Bilinen URL kısaltma servisleri
 SHORTENING_SERVICES = {
-    'bit.ly', 'tinyurl.com', 'goo.gl', 't.co', 'ow.ly', 'is.gd', 
+    'bit.ly', 'tinyurl.com', 'goo.gl', 't.co', 'ow.ly', 'is.gd',
     'buff.ly', 'adf.ly', 'bit.do', 'cutt.ly', 'rb.gy', 'shorte.st'
 }
 
-# Yaygın üst düzey alan adları (TLD)
+# Yaygın üst düzey alan adları (TLD) ve ikinci düzey ülke uzantıları
 COMMON_TLDS = {'com', 'net', 'org', 'edu', 'gov', 'mil', 'io', 'co', 'info', 'biz', 'xyz', 'top', 'online'}
+SECOND_LEVEL_CCTLD = {'edu', 'gov', 'com', 'org', 'net', 'ac', 'co', 'mil', 'nom', 'sch'}
+ABUSED_HOSTING_SUFFIXES = {
+    'vercel.app', 'pages.dev', 'github.io', 'blogspot.com', 'webflow.io',
+    'workers.dev', 'replit.app', 'serveo.net', 'ngrok.io', 'ngrok-free.app',
+    'herokuapp.com', 'netlify.app', 'firebaseapp.com', 'web.app',
+    'typedream.app', 'cloudclusters.net', 's3.amazonaws.com', 'duckdns.org',
+    'ddns.net', 'trycloudflare.com', 'glitch.me', 'onrender.com', 'fly.dev',
+    '000webhostapp.com', 'weebly.com', 'wixsite.com'
+}
+SUSPICIOUS_TLDS = {
+    'xyz', 'top', 'vip', 'ink', 'tk', 'ml', 'ga', 'cf', 'gq', 'pw',
+    'cc', 'cn', 'buzz', 'icu', 'cfd', 'sbs', 'help', 'click', 'link',
+    'loan', 'win', 'bid', 'work', 'pro', 'ru'
+}
 
 # IP Adresi Deseni (IPv4 standart veya portlu)
 IP_PATTERN = re.compile(r'^(?:http[s]?://)?(?:www\.)?(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(?::\d+)?(?:/.*)?$')
+TLD_IN_PATH_SUB_PATTERN = re.compile(
+    r'(?:^|[^a-z0-9])\.(' + '|'.join(sorted(COMMON_TLDS)) + r')(?:$|[^a-z0-9])'
+)
+
+
+def normalize_url(url: str) -> str:
+    """
+    URL dizilimini tutarlı analiz için standart biçime dönüştürür.
+    Açıkça şema belirtilmemişse modern tarayıcılar gibi varsayılan 'https://' ekler,
+    şema ve host bölümünü küçük harfe çevirir, boş path değerini '/' olarak tamamlar.
+    """
+    url_clean = str(url).strip()
+    if not url_clean:
+        return ''
+
+    if url_clean.startswith('//'):
+        candidate = f'https:{url_clean}'
+    elif '://' not in url_clean:
+        candidate = f'https://{url_clean}'
+    else:
+        candidate = url_clean
+
+    try:
+        parsed = urlparse(candidate)
+        scheme = (parsed.scheme or 'https').lower()
+        netloc = parsed.netloc.lower()
+        path = parsed.path if parsed.path else '/'
+        return urlunparse((scheme, netloc, path, parsed.params, parsed.query, parsed.fragment))
+    except Exception:
+        return candidate
+
+
+def extract_hostname(netloc: str) -> str:
+    """netloc içinden userinfo (@) ve port (:8080) bilgisini ayıklayarak temiz host adını döndürür."""
+    host_port = netloc.rsplit('@', 1)[-1]
+    return host_port.split(':', 1)[0].lower().rstrip('.')
+
+
+def split_domain_parts(hostname: str, has_ip: int = 0) -> tuple:
+    """
+    Host adını parçalar; (registered_domain, subdomain_str, num_subdomains) üçlüsünü döndürür.
+    Çok parçalı ülke uzantılarını (.edu.tr, .co.uk, .com.tr vb.) doğru tanır.
+    """
+    if has_ip or not hostname:
+        return hostname, '', 0
+
+    domain_parts = [p for p in hostname.split('.') if p]
+    if len(domain_parts) >= 3 and len(domain_parts[-1]) == 2 and domain_parts[-2] in SECOND_LEVEL_CCTLD:
+        num_subdomains = len(domain_parts) - 3
+        registered_domain = domain_parts[-3]
+        subdomain_str = '.'.join(domain_parts[:-3])
+    elif len(domain_parts) > 2:
+        num_subdomains = len(domain_parts) - 2
+        registered_domain = domain_parts[-2]
+        subdomain_str = '.'.join(domain_parts[:-2])
+    elif len(domain_parts) == 2:
+        num_subdomains = 0
+        registered_domain = domain_parts[0]
+        subdomain_str = ''
+    else:
+        num_subdomains = 0
+        registered_domain = hostname
+        subdomain_str = ''
+
+    return registered_domain, subdomain_str, num_subdomains
+
+
+def is_abused_hosting(hostname: str) -> bool:
+    """Host adının kimlik avında sıkça istismar edilen ücretsiz barındırma/tünel servisine ait olup olmadığını kontrol eder."""
+    return any(hostname == svc or hostname.endswith('.' + svc) for svc in ABUSED_HOSTING_SUFFIXES)
+
+
+def has_suspicious_tld(hostname: str) -> bool:
+    """Host TLD uzantısının yüksek istismar oranına sahip TLD listesinde olup olmadığını kontrol eder."""
+    parts = [p for p in hostname.split('.') if p]
+    return bool(parts and parts[-1] in SUSPICIOUS_TLDS)
+
 
 def calculate_entropy(text: str) -> float:
     """Shannon entropisini hesaplayarak karakter dizisinin karmaşıklığını ve rassallığını ölçer."""
@@ -50,17 +141,15 @@ def calculate_entropy(text: str) -> float:
         entropy -= p * math.log2(p)
     return float(entropy)
 
+
 def extract_url_features(url: str) -> dict:
     """
-    Tek bir URL diziliminden 25 adet leksikal ve yapısal özellik çıkarır.
+    Tek bir URL diziliminden 26 adet leksikal ve yapısal özellik çıkarır.
     """
-    url_clean = str(url).strip()
-    
-    # URL şeması yoksa parsing için geçici ekleme
-    parsed_candidate = url_clean if '://' in url_clean else f'http://{url_clean}'
-    
+    url_norm = normalize_url(url)
+
     try:
-        parsed = urlparse(parsed_candidate)
+        parsed = urlparse(url_norm)
         scheme = parsed.scheme.lower()
         netloc = parsed.netloc.lower()
         path = parsed.path
@@ -71,71 +160,75 @@ def extract_url_features(url: str) -> dict:
         path = ''
         query = ''
 
-    # Port bilgisini temizle
-    hostname = netloc.split(':')[0]
+    hostname = extract_hostname(netloc)
 
     # Temel uzunluklar
-    url_len = len(url_clean)
+    url_len = len(url_norm)
     hostname_len = len(hostname)
     path_len = len(path)
     query_len = len(query)
 
     # Karakter sayıları
-    num_dots = url_clean.count('.')
-    num_hyphens = url_clean.count('-')
-    num_underscore = url_clean.count('_')
-    num_slash = url_clean.count('/')
-    num_question = url_clean.count('?')
-    num_equal = url_clean.count('=')
-    num_at = url_clean.count('@')
-    num_percent = url_clean.count('%')
-    num_ampersand = url_clean.count('&')
-    
-    num_digits = sum(1 for c in url_clean if c.isdigit())
-    num_letters = sum(1 for c in url_clean if c.isalpha())
+    num_dots = url_norm.count('.')
+    num_hyphens = url_norm.count('-')
+    num_underscore = url_norm.count('_')
+    num_slash = url_norm.count('/')
+    num_question = url_norm.count('?')
+    num_equal = url_norm.count('=')
+    num_at = url_norm.count('@')
+    num_percent = url_norm.count('%')
+    num_ampersand = url_norm.count('&')
+
+    num_digits = sum(1 for c in url_norm if c.isdigit())
+    num_letters = sum(1 for c in url_norm if c.isalpha())
     digit_ratio = (num_digits / url_len) if url_len > 0 else 0.0
 
     # 1. IP Adresi Kullanımı (0 veya 1)
-    has_ip = 1 if IP_PATTERN.match(url_clean) or re.match(r'^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$', hostname) else 0
+    has_ip = 1 if IP_PATTERN.match(url_norm) or re.match(r'^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$', hostname) else 0
 
     # 2. HTTPS Kullanımı (0 veya 1)
-    is_https = 1 if scheme == 'https' or url_clean.startswith('https://') else 0
+    is_https = 1 if scheme == 'https' else 0
 
     # 3. Subdomain Analizi
-    domain_parts = [p for p in hostname.split('.') if p]
-    if len(domain_parts) > 2:
-        num_subdomains = len(domain_parts) - 2
-        registered_domain = domain_parts[-2]  # örn: google, github
-    elif len(domain_parts) == 2:
-        num_subdomains = 0
-        registered_domain = domain_parts[0]
-    else:
-        num_subdomains = 0
-        registered_domain = hostname
+    registered_domain, subdomain_str, num_subdomains = split_domain_parts(hostname, has_ip=has_ip)
 
     # 4. Domain İçinde Tire (-) Kullanımı (Prefix-Suffix saldırısı)
     prefix_suffix = 1 if '-' in hostname else 0
 
     # 5. Eylem/Güvenlik Anahtar Kelimeleri Varlığı
-    lower_url = url_clean.lower()
+    lower_url = url_norm.lower()
     has_action_kw = 1 if any(kw in lower_url for kw in ACTION_KEYWORDS) else 0
 
-    # 6. Marka Taklidi (Brand Spoofing): Marka adı URL'de var ama ana domain o markaya ait değil
-    lower_path_query = (path + '?' + query).lower()
+    # 6. Path veya Subdomain İçinde Yanıltıcı TLD Kullanımı (kelime/ayıraç sınırına göre)
+    path_and_sub = f"{subdomain_str} {path}".lower()
+    tld_in_path_sub = 1 if TLD_IN_PATH_SUB_PATTERN.search(path_and_sub) else 0
+
+    # 7. Marka Taklidi (Brand Spoofing): Marka adı domain veya şüpheli path içinde geçiyor ama ana domain o markaya ait değil
+    lower_path = path.lower()
+    host_has_action_kw = any(kw in hostname for kw in ACTION_KEYWORDS)
+    path_risk_context = (
+        has_action_kw == 1
+        or tld_in_path_sub == 1
+        or has_ip == 1
+        or is_https == 0
+        or prefix_suffix == 1
+        or is_abused_hosting(hostname)
+        or has_suspicious_tld(hostname)
+    )
     brand_spoofing = 0
     for brand in POPULAR_BRANDS:
-        if brand in lower_url:
-            if registered_domain != brand:
-                brand_spoofing = 1
-                break
+        if registered_domain == brand:
+            continue
+        brand_token_re = re.compile(rf'(?:^|[^a-z0-9]){re.escape(brand)}(?:[^a-z0-9]|$)')
+        if brand_token_re.search(hostname) or (brand in hostname and host_has_action_kw):
+            brand_spoofing = 1
+            break
+        if path_risk_context and brand_token_re.search(lower_path):
+            brand_spoofing = 1
+            break
 
-    # 7. Shannon Entropisi
-    entropy = calculate_entropy(url_clean)
-
-    # 8. Path veya Subdomain İçinde Yanıltıcı TLD Kullanımı
-    subdomain_str = '.'.join(domain_parts[:-2]) if len(domain_parts) > 2 else ''
-    path_and_sub = f"{subdomain_str} {path}".lower()
-    tld_in_path_sub = 1 if any(f".{tld}" in path_and_sub for tld in COMMON_TLDS) else 0
+    # 8. Shannon Entropisi
+    entropy = calculate_entropy(url_norm)
 
     # 9. Path içinde Çift Bölü '//' Varlığı (Yönlendirme açığı)
     has_double_slash = 1 if '//' in path else 0

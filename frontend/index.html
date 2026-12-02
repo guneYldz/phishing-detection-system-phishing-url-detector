@@ -1,122 +1,342 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PhishGuard AI - Kimlik Avı URL Tespit Sistemi</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233b82f6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/%3E%3Cpath d='m9 12 2 2 4-4' stroke='%2310b981'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
   <div class="container">
     <header class="topbar">
       <div class="brand">
-        <div class="brand-icon">PG</div>
-        <div>
-          <h1>PhishGuard AI</h1>
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>PhishGuard AI</h1>
+            <span class="soc-tag">SOC THREAT INTEL</span>
+          </div>
           <p>Leksikal &amp; XGBoost Tabanlı Kimlik Avı (Phishing) URL Tespit Sistemi</p>
         </div>
       </div>
-      <div class="status-badges">
-        <span class="badge" id="badge-health"><span class="dot"></span> Model Kontrol Ediliyor...</span>
-        <span class="badge" id="badge-acc">Doğruluk: %97.67</span>
-        <span class="badge" id="badge-f1">F1: %97.64</span>
-        <span class="badge" id="badge-fpr">FPR: %1.08</span>
-        <span class="badge" id="badge-sla">SLA: &lt;100 ms</span>
+
+      <div class="topbar-right">
+        <div class="status-badges">
+          <span class="badge" id="badge-health"><span class="dot"></span> Model Kontrol Ediliyor...</span>
+          <span class="badge badge-metric" id="badge-acc">Doğruluk: %97.67</span>
+          <span class="badge badge-metric" id="badge-f1">F1: %97.64</span>
+          <span class="badge badge-metric" id="badge-fpr">FPR: %1.08</span>
+          <span class="badge badge-sla" id="badge-sla">SLA: &lt;100 ms</span>
+        </div>
+        <button type="button" class="theme-toggle" id="btn-theme-toggle" title="Tema Değiştir (Açık / Koyu)" aria-label="Tema Değiştir">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5"/>
+            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
       </div>
     </header>
 
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="single" onclick="switchTab('single')">Tekil URL Analizi</button>
-      <button class="tab-btn" data-tab="batch" onclick="switchTab('batch')">Toplu URL Tarama (Batch Scan)</button>
-    </div>
+    <nav class="tabs" role="tablist" aria-label="Analiz Modülleri">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="single">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <span>Tekil URL Analizi</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="batch">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+        </svg>
+        <span>Toplu URL Tarama (Batch Scan)</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="model">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>
+        </svg>
+        <span>Model &amp; Sistem Sağlığı</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="history">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+        </svg>
+        <span>Sorgu Geçmişi</span>
+        <span class="tab-count" id="history-count-badge">0</span>
+      </button>
+    </nav>
 
-    <section id="tab-single" class="tab-panel active">
-      <div class="card">
-        <h3>Tekil URL Güvenlik Analizi</h3>
-        <p class="sub">Analiz etmek istediğiniz web adresini girin. Sistem 26 leksikal özellik ve XGBoost modeli ile tahmin üretir.</p>
-        <div class="input-row">
-          <input type="text" id="single-url-input" placeholder="Örn: https://www.google.com veya http://paypal-secure-login.xyz/verify" />
-          <button class="btn btn-primary" id="btn-single-analyze" onclick="analyzeSingleUrl()">Analiz Et</button>
+    <!-- TAB 1: TEKİL URL ANALİZİ -->
+    <section id="tab-single" class="tab-panel active" role="tabpanel">
+      <div class="card hero-scanner">
+        <div class="card-head">
+          <div>
+            <h3>Tekil URL Güvenlik Analizi</h3>
+            <p class="sub">Şüpheli bağlantıyı yapıştırın veya alan adı girin; 26 leksikal özellik ve XGBoost sınıflandırıcısı ile milisaniyeler içinde tehdit skoru üretilir.</p>
+          </div>
+          <span class="pill pill-info">26 Özellik • Gerçek Zamanlı</span>
         </div>
-        <div class="sample-row">
-          <span class="sample-label">Örnek URL'ler:</span>
-          <button class="btn btn-secondary btn-sm" onclick="fillSingleSample('https://www.firat.edu.tr/')">Güvenli: firat.edu.tr</button>
-          <button class="btn btn-secondary btn-sm" onclick="fillSingleSample('https://www.wikipedia.org/')">Güvenli: wikipedia.org</button>
-          <button class="btn btn-secondary btn-sm" onclick="fillSingleSample('http://192.168.1.105/banking/login.php?session=98123')">Phishing: IP + Login</button>
-          <button class="btn btn-secondary btn-sm" onclick="fillSingleSample('http://paypal-secure-login.account-update.xyz/verify?user=admin')">Phishing: Marka Taklidi</button>
+
+        <div class="input-row scanner-bar">
+          <div class="input-wrap">
+            <span class="input-prefix-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+              </svg>
+            </span>
+            <input
+              type="text"
+              id="single-url-input"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Örn: google.com, https://www.firat.edu.tr/ veya http://paypal-secure-login.xyz/verify"
+            />
+            <button type="button" class="btn-clear-input hidden" id="btn-clear-single" title="Temizle" aria-label="Girdiyi temizle">&times;</button>
+          </div>
+          <button type="button" class="btn btn-primary btn-analyze" id="btn-single-analyze">
+            <span class="btn-spinner hidden" id="single-spinner" aria-hidden="true"></span>
+            <span id="single-btn-text">Analiz Et</span>
+          </button>
         </div>
-        <div class="alert-err" id="single-error"></div>
+
+        <div class="sample-groups">
+          <div class="sample-row">
+            <span class="sample-label">Hızlı Test (Güvenli):</span>
+            <button type="button" class="chip chip-safe" data-sample-url="google.com">google.com (Protokolsüz)</button>
+            <button type="button" class="chip chip-safe" data-sample-url="https://www.firat.edu.tr/">firat.edu.tr</button>
+            <button type="button" class="chip chip-safe" data-sample-url="https://github.com/torvalds/linux">github.com/torvalds/linux</button>
+          </div>
+          <div class="sample-row">
+            <span class="sample-label">Hızlı Test (Phishing):</span>
+            <button type="button" class="chip chip-phish" data-sample-url="http://192.168.1.105/banking/login.php?session=98123">IP + Banking Login</button>
+            <button type="button" class="chip chip-phish" data-sample-url="http://paypal-secure-login.account-update.xyz/verify?user=admin">Marka Taklidi (PayPal)</button>
+            <button type="button" class="chip chip-phish" data-sample-url="https://apple-id-support-verify.serveo.net/signin">Apple ID Kimlik Avı</button>
+          </div>
+        </div>
+
+        <div class="alert-err" id="single-error" role="alert"></div>
       </div>
 
+      <!-- Loading Skeleton -->
+      <div id="single-loading-skeleton" class="card hidden" aria-hidden="true">
+        <div class="skeleton-grid">
+          <div class="skeleton-box tall"></div>
+          <div class="skeleton-box tall"></div>
+        </div>
+      </div>
+
+      <!-- Result Area -->
       <div id="single-result-area" class="hidden">
         <div class="result-grid">
-          <div class="card">
-            <h3>Tahmin Özeti</h3>
-            <div id="verdict-box" class="verdict-box">
-              <div class="verdict-header">
-                <span class="verdict-title" id="verdict-label">-</span>
+          <!-- Verdict + SVG Risk Gauge Card -->
+          <div class="card verdict-card">
+            <div class="card-head">
+              <h3>Tahmin Özeti &amp; Risk Göstergesi</h3>
+              <div class="sla-chip-row">
+                <span class="pill" id="verdict-sla-pill">SLA: -</span>
                 <span class="pill" id="verdict-risk-pill">-</span>
               </div>
-              <div class="verdict-url" id="verdict-url">-</div>
-              <div class="prob-bar-wrap">
-                <div class="prob-bar-fill" id="prob-bar-fill"></div>
-              </div>
-              <div class="meta-row">
-                <span>Phishing: <strong id="verdict-phish-prob">-</strong></span>
-                <span>Güvenli: <strong id="verdict-benign-prob">-</strong></span>
-                <span>Süre: <strong id="verdict-latency">-</strong></span>
+            </div>
+
+            <div id="verdict-box" class="verdict-box">
+              <div class="verdict-main">
+                <!-- Semi-Circular SVG Risk Gauge -->
+                <div class="gauge-wrap">
+                  <svg class="risk-gauge" viewBox="0 0 220 132" aria-label="Phishing Olasılık Göstergesi">
+                    <defs>
+                      <linearGradient id="gaugeGradSafe" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#10b981"/>
+                        <stop offset="100%" stop-color="#34d399"/>
+                      </linearGradient>
+                      <linearGradient id="gaugeGradWarn" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#f59e0b"/>
+                        <stop offset="100%" stop-color="#fbbf24"/>
+                      </linearGradient>
+                      <linearGradient id="gaugeGradDanger" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#f97316"/>
+                        <stop offset="100%" stop-color="#ef4444"/>
+                      </linearGradient>
+                    </defs>
+                    <!-- Background Track -->
+                    <path class="gauge-track" d="M 24 110 A 86 86 0 0 1 196 110" fill="none" stroke-width="14" stroke-linecap="round"/>
+                    <!-- Progress Arc (circumference of semicircle r=86 is pi*86 = 270.18) -->
+                    <path id="gauge-arc" class="gauge-arc" d="M 24 110 A 86 86 0 0 1 196 110" fill="none" stroke-width="14" stroke-linecap="round" stroke-dasharray="270.18" stroke-dashoffset="270.18"/>
+                    <!-- Ticks -->
+                    <text x="16" y="127" class="gauge-tick">0%</text>
+                    <text x="103" y="16" class="gauge-tick">50%</text>
+                    <text x="184" y="127" class="gauge-tick">100%</text>
+                  </svg>
+                  <div class="gauge-center">
+                    <span class="gauge-pct" id="gauge-pct">0.0%</span>
+                    <span class="gauge-sub">Phishing Riski</span>
+                  </div>
+                </div>
+
+                <div class="verdict-details">
+                  <div class="verdict-status-row">
+                    <span class="verdict-icon" id="verdict-icon" aria-hidden="true"></span>
+                    <span class="verdict-title" id="verdict-label">-</span>
+                  </div>
+                  <div class="verdict-url-wrap">
+                    <div class="verdict-url" id="verdict-url">-</div>
+                    <button type="button" class="btn-icon-copy" id="btn-copy-url" title="URL Kopyala" aria-label="URL Kopyala">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                      </svg>
+                    </button>
+                  </div>
+                  <div class="normalized-note hidden" id="verdict-normalized-note"></div>
+
+                  <div class="prob-bar-wrap" aria-hidden="true">
+                    <div class="prob-bar-fill" id="prob-bar-fill"></div>
+                  </div>
+
+                  <div class="meta-grid">
+                    <div class="meta-box">
+                      <span class="meta-label">Phishing Olasılığı</span>
+                      <strong id="verdict-phish-prob">-</strong>
+                    </div>
+                    <div class="meta-box">
+                      <span class="meta-label">Güvenli Olasılığı</span>
+                      <strong id="verdict-benign-prob">-</strong>
+                    </div>
+                    <div class="meta-box">
+                      <span class="meta-label">Tepki Süresi</span>
+                      <strong id="verdict-latency">-</strong>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
+          <!-- Explainable Risk Factors -->
           <div class="card">
-            <h3>Risk Faktörleri</h3>
-            <p class="sub">Tespit edilen temel yapısal bulgular:</p>
+            <div class="card-head">
+              <div>
+                <h3>Açıklanabilir Risk Faktörleri</h3>
+                <p class="sub no-margin">Kararı etkileyen yapısal ve sezgisel bulgular:</p>
+              </div>
+              <span class="pill pill-neutral" id="factors-count-pill">0 Bulgu</span>
+            </div>
             <div class="factor-list" id="single-factors-list"></div>
           </div>
         </div>
 
+        <!-- 26 Lexical Features Categorized -->
         <div class="card">
-          <h3>Çıkarılan 26 Leksikal Özellik</h3>
-          <div class="features-grid" id="single-features-grid"></div>
+          <div class="table-header-bar">
+            <div>
+              <h3>Çıkarılan 26 Leksikal Özellik</h3>
+              <p class="sub no-margin">URL üzerinden çıkarılan ham sayısal ve ikili (binary) öznitelikler</p>
+            </div>
+            <div class="filter-pills" id="feature-category-tabs">
+              <button type="button" class="filter-pill active" data-fcat="all">Kategorize Görünüm</button>
+              <button type="button" class="filter-pill" data-fcat="alerts">Sadece Tetiklenen Riskler</button>
+              <button type="button" class="filter-pill" data-fcat="flat">Düz Tablo (26)</button>
+            </div>
+          </div>
+          <div id="single-features-grid" class="features-categorized"></div>
         </div>
       </div>
     </section>
 
-    <section id="tab-batch" class="tab-panel">
+    <!-- TAB 2: TOPLU URL TARAMA -->
+    <section id="tab-batch" class="tab-panel" role="tabpanel">
       <div class="card">
-        <h3>Toplu URL Tarama (Batch Scan)</h3>
-        <p class="sub">Her satıra bir URL yazın (tek seferde en fazla 100 URL). Sonuçları CSV veya JSON olarak indirebilirsiniz.</p>
-        <textarea id="batch-urls-input" placeholder="https://www.google.com/&#10;https://www.firat.edu.tr/&#10;http://192.168.1.105/banking/login.php?session=98123&#10;http://paypal-secure-login.account-update.xyz/verify?user=admin"></textarea>
+        <div class="card-head">
+          <div>
+            <h3>Toplu URL Tarama (Batch Scan)</h3>
+            <p class="sub no-margin">Her satıra bir URL yazın (tek seferde en fazla 100 URL). Sonuçları filtreleyip CSV veya JSON olarak dışa aktarabilirsiniz.</p>
+          </div>
+          <span class="pill pill-info" id="batch-line-counter">0 / 100 URL</span>
+        </div>
+
+        <textarea
+          id="batch-urls-input"
+          spellcheck="false"
+          placeholder="google.com&#10;https://www.firat.edu.tr/&#10;http://192.168.1.105/banking/login.php?session=98123&#10;http://paypal-secure-login.account-update.xyz/verify?user=admin"
+        ></textarea>
+
         <div class="sample-row space-between">
           <div class="btn-group">
-            <button class="btn btn-secondary btn-sm" onclick="fillBatchSample()">Örnek Liste Doldur (6 URL)</button>
-            <button class="btn btn-secondary btn-sm" onclick="clearBatch()">Temizle</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-batch-sample">Örnek Liste Doldur (8 URL)</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-batch-clear">Temizle</button>
           </div>
-          <button class="btn btn-primary" id="btn-batch-analyze" onclick="analyzeBatchUrls()">Toplu Taramayı Başlat</button>
+          <button type="button" class="btn btn-primary" id="btn-batch-analyze">
+            <span class="btn-spinner hidden" id="batch-spinner" aria-hidden="true"></span>
+            <span id="batch-btn-text">Toplu Taramayı Başlat</span>
+          </button>
         </div>
-        <div class="alert-err" id="batch-error"></div>
+        <div class="alert-err" id="batch-error" role="alert"></div>
       </div>
 
       <div id="batch-result-area" class="hidden">
         <div class="stats-grid">
-          <div class="stat-card"><span class="stat-label">Toplam URL</span><strong class="stat-value" id="stat-total">0</strong></div>
-          <div class="stat-card"><span class="stat-label">Zararlı (Phishing)</span><strong class="stat-value text-danger" id="stat-phishing">0</strong></div>
-          <div class="stat-card"><span class="stat-label">Güvenli (Benign)</span><strong class="stat-value text-safe" id="stat-benign">0</strong></div>
-          <div class="stat-card"><span class="stat-label">Ort. Süre / URL</span><strong class="stat-value" id="stat-avg-latency">0 ms</strong></div>
+          <div class="stat-card">
+            <span class="stat-label">Toplam URL</span>
+            <strong class="stat-value" id="stat-total">0</strong>
+            <span class="stat-foot">Taranan adres sayısı</span>
+          </div>
+          <div class="stat-card stat-danger">
+            <span class="stat-label">Zararlı (Phishing)</span>
+            <strong class="stat-value text-danger" id="stat-phishing">0</strong>
+            <span class="stat-foot" id="stat-phishing-pct">%0</span>
+          </div>
+          <div class="stat-card stat-safe">
+            <span class="stat-label">Güvenli (Benign)</span>
+            <strong class="stat-value text-safe" id="stat-benign">0</strong>
+            <span class="stat-foot" id="stat-benign-pct">%0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Ort. Gecikme / URL</span>
+            <strong class="stat-value" id="stat-avg-latency">0 ms</strong>
+            <span class="stat-foot" id="stat-sla-badge">SLA Kontrolü</span>
+          </div>
+        </div>
+
+        <!-- Threat ratio bar -->
+        <div class="card ratio-card">
+          <div class="ratio-header">
+            <span class="sub no-margin">Tehdit Dağılımı</span>
+            <span class="sub no-margin" id="batch-total-time-info">-</span>
+          </div>
+          <div class="ratio-bar">
+            <div class="ratio-phish" id="batch-ratio-phish" style="width: 0%"></div>
+            <div class="ratio-safe" id="batch-ratio-safe" style="width: 100%"></div>
+          </div>
         </div>
 
         <div class="card">
           <div class="table-header-bar">
-            <div>
-              <h3>Tarama Sonuçları</h3>
-              <p class="sub no-margin" id="batch-total-time-info">-</p>
+            <div class="filter-controls">
+              <div class="filter-pills" id="batch-filter-pills">
+                <button type="button" class="filter-pill active" data-bfilter="all">Tümü (<span id="bf-all">0</span>)</button>
+                <button type="button" class="filter-pill" data-bfilter="phishing">Phishing (<span id="bf-phish">0</span>)</button>
+                <button type="button" class="filter-pill" data-bfilter="benign">Güvenli (<span id="bf-safe">0</span>)</button>
+              </div>
+              <input type="text" id="batch-search-input" class="search-mini" placeholder="Sonuçlarda URL ara..." />
             </div>
             <div class="btn-group">
-              <button class="btn btn-secondary btn-sm" onclick="exportBatchCSV()">CSV İndir</button>
-              <button class="btn btn-secondary btn-sm" onclick="exportBatchJSON()">JSON İndir</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">CSV İndir</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">JSON İndir</button>
             </div>
           </div>
+
           <div class="table-wrap">
             <table>
               <thead>
@@ -124,21 +344,188 @@
                   <th>#</th>
                   <th>URL</th>
                   <th>Sınıf</th>
-                  <th>Olasılık (%)</th>
+                  <th>Phishing Olasılığı</th>
                   <th>Risk Seviyesi</th>
                   <th>Öne Çıkan Risk</th>
                   <th>Süre (ms)</th>
+                  <th>İşlem</th>
                 </tr>
               </thead>
               <tbody id="batch-results-tbody"></tbody>
             </table>
           </div>
         </div>
+
+        <div id="batch-skipped-card" class="card skipped-card hidden">
+          <div class="card-head">
+            <div>
+              <h3>Atlanan Geçersiz URL'ler</h3>
+              <p class="sub no-margin">Biçim doğrulamasından geçemediği için tarama dışı bırakılan satırlar:</p>
+            </div>
+            <span class="pill pill-warn" id="batch-skipped-pill">0 Atlandı</span>
+          </div>
+          <ul class="skipped-list" id="batch-skipped-list"></ul>
+        </div>
       </div>
     </section>
 
-    <footer>Fırat Üniversitesi Bilgisayar Mühendisliği Tasarım Dersi Projesi — PhishGuard AI</footer>
+    <!-- TAB 3: MODEL & SİSTEM SAĞLIĞI -->
+    <section id="tab-model" class="tab-panel" role="tabpanel">
+      <div class="stats-grid" id="model-health-kpis">
+        <div class="stat-card">
+          <span class="stat-label">Sistem Durumu</span>
+          <strong class="stat-value" id="mh-status">Kontrol Ediliyor...</strong>
+          <span class="stat-foot" id="mh-model-type">XGBoost Classifier</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Toplam Veri Seti</span>
+          <strong class="stat-value" id="mh-total-samples">-</strong>
+          <span class="stat-foot" id="mh-split-info">Eğitim / Test bölünmesi</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Aktif Özellik Sayısı</span>
+          <strong class="stat-value" id="mh-feature-count">26</strong>
+          <span class="stat-foot">Sıfır ağ bağımlılığı (Leksikal)</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">SLA &amp; Eğitim Tarihi</span>
+          <strong class="stat-value" id="mh-sla">&lt;100 ms</strong>
+          <span class="stat-foot" id="mh-timestamp">-</span>
+        </div>
+      </div>
+
+      <div class="result-grid">
+        <!-- XGBoost vs Random Forest Comparison -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Model Performans Karşılaştırması</h3>
+              <p class="sub no-margin">20.000 test örneği üzerinde XGBoost (Aktif) vs Random Forest</p>
+            </div>
+            <span class="pill pill-safe">Üretim: XGBoost</span>
+          </div>
+          <div id="model-comparison-bars" class="comparison-list"></div>
+          <div class="model-perf-notes" id="model-perf-notes"></div>
+        </div>
+
+        <!-- Confusion Matrix Visualization -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Karışıklık Matrisi (Confusion Matrix)</h3>
+              <p class="sub no-margin">Test veri setindeki doğru ve hatalı sınıflandırma dağılımı</p>
+            </div>
+            <div class="filter-pills" id="cm-model-switch">
+              <button type="button" class="filter-pill active" data-cm="xgboost">XGBoost</button>
+              <button type="button" class="filter-pill" data-cm="random_forest">Random Forest</button>
+            </div>
+          </div>
+
+          <div class="cm-container" id="cm-container">
+            <div class="cm-axis-top">Tahmin Edilen Sınıf</div>
+            <div class="cm-grid-wrap">
+              <div class="cm-axis-left">Gerçek Sınıf</div>
+              <div class="cm-matrix">
+                <div class="cm-col-hdr"></div>
+                <div class="cm-col-hdr">Benign (0)</div>
+                <div class="cm-col-hdr">Phishing (1)</div>
+
+                <div class="cm-row-hdr">Benign (0)</div>
+                <div class="cm-cell cm-tn">
+                  <span class="cm-tag">TN (Doğru Negatif)</span>
+                  <strong id="cm-tn-val">-</strong>
+                  <small id="cm-tn-pct">-</small>
+                </div>
+                <div class="cm-cell cm-fp">
+                  <span class="cm-tag">FP (Yanlış Pozitif)</span>
+                  <strong id="cm-fp-val">-</strong>
+                  <small id="cm-fp-pct">-</small>
+                </div>
+
+                <div class="cm-row-hdr">Phishing (1)</div>
+                <div class="cm-cell cm-fn">
+                  <span class="cm-tag">FN (Yanlış Negatif)</span>
+                  <strong id="cm-fn-val">-</strong>
+                  <small id="cm-fn-pct">-</small>
+                </div>
+                <div class="cm-cell cm-tp">
+                  <span class="cm-tag">TP (Doğru Pozitif)</span>
+                  <strong id="cm-tp-val">-</strong>
+                  <small id="cm-tp-pct">-</small>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top 10 Feature Importance -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>En Belirleyici 10 Leksikal Özellik (Feature Importance)</h3>
+            <p class="sub no-margin">Modelin karar verirken en yüksek ağırlık verdiği ilk 10 özellik</p>
+          </div>
+          <span class="pill pill-neutral" id="fi-model-label">XGBoost</span>
+        </div>
+        <div id="feature-importance-bars" class="fi-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SORGU GEÇMİŞİ -->
+    <section id="tab-history" class="tab-panel" role="tabpanel">
+      <div class="card">
+        <div class="table-header-bar">
+          <div>
+            <h3>Oturum Sorgu Geçmişi</h3>
+            <p class="sub no-margin">Tarayıcınızda yerel olarak saklanan önceki URL analizleri (en fazla 100 kayıt)</p>
+          </div>
+          <div class="btn-group">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-history-csv">CSV İndir</button>
+            <button type="button" class="btn btn-danger-outline btn-sm" id="btn-history-clear">Geçmişi Temizle</button>
+          </div>
+        </div>
+
+        <div class="filter-controls history-filters">
+          <div class="filter-pills" id="history-filter-pills">
+            <button type="button" class="filter-pill active" data-hfilter="all">Tümü</button>
+            <button type="button" class="filter-pill" data-hfilter="phishing">Phishing</button>
+            <button type="button" class="filter-pill" data-hfilter="benign">Güvenli</button>
+          </div>
+          <input type="text" id="history-search-input" class="search-mini" placeholder="Geçmişte URL ara..." />
+        </div>
+
+        <div id="history-empty-state" class="empty-state">
+          <p>Henüz kaydedilmiş bir analiz geçmişi bulunmuyor.</p>
+          <span>Tekil URL Analizi sekmesinden bir URL taradığınızda kayıtlar otomatik olarak burada listelenir.</span>
+        </div>
+
+        <div class="table-wrap hidden" id="history-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tarih / Saat</th>
+                <th>URL</th>
+                <th>Sınıf</th>
+                <th>Olasılık</th>
+                <th>Risk</th>
+                <th>Süre</th>
+                <th>İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>Fırat Üniversitesi Bilgisayar Mühendisliği Tasarım Dersi Projesi — PhishGuard AI</span>
+      <span class="footer-sep">•</span>
+      <span id="footer-api-version">FastAPI + XGBoost Leksikal Analiz Motoru</span>
+    </footer>
   </div>
+
   <script src="app.js"></script>
 </body>
 </html>

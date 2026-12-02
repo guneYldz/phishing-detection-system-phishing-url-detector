@@ -21,3 +21,11 @@ desktop.ini
 
 # Gecici feed verileri
 veriseti/public_feed/
+
+# Yerel raporlar, notlar ve kullanilmayan eski dosyalar
+pdf/
+hafta5rapor/
+*.pdf
+*.docx
+mesaj_gecmisi.txt
+api/static/
